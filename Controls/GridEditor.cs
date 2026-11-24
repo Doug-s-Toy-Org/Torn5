@@ -61,10 +61,17 @@ namespace Torn5.Controls
 		public List<Colour> ColoursUsed => coloursUsed;
 
 		private Point point = new Point(-1, -1);  // This is the point in the grid last clicked on. It's counted in grid squares, not in pixels: 9,9 is ninth column, ninth row.
+		private readonly List<Point> toggled = new List<Point>();  // List of grid points that need repainting.
+		private readonly List<int> dragged = new List<int>();  // List of columns that need repainting.
 		private bool dragging = false;  // Is the user currently dragging a whole game left or right?
-		private int dragFromColumn = -1;
+		private int dragThumb = -1;
 
-		private int gridLeft;
+		private Rectangle teamNames = new Rectangle();
+		private Rectangle grid = new Rectangle();
+		private Rectangle difficulties = new Rectangle();
+		private Rectangle columnTotals = new Rectangle();
+		private Rectangle dragThumbs = new Rectangle();
+
 		private bool resizing = false;
 		private Graphics graphics;
 		private Font font;
@@ -72,8 +79,7 @@ namespace Torn5.Controls
 		public GridEditor()
 		{
 			InitializeComponent();
-			graphics = CreateGraphics();
-			graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+			DoubleBuffered = true;
 		}
 
 		private void ThisPaint(object sender, PaintEventArgs e)
@@ -83,8 +89,13 @@ namespace Torn5.Controls
 
 			coloursUsed = fixture.Games.SelectMany(fg => fg.Teams.Select(kv => kv.Value)).Distinct().OrderBy(c => c).ToList();
 			cellSize = CellSize();
-			gridLeft = cellSize * 5;
 			int rows = Fixture.Teams.Count;
+
+			teamNames = new Rectangle(0, cellSize, cellSize * 5 - 1, rows * cellSize);  // At left.
+			grid = new Rectangle(cellSize * 5, cellSize, Fixture.Games.Count * cellSize, rows * cellSize);  // To the right of team names.
+			difficulties = new Rectangle(grid.Right + 1, cellSize, cellSize * 5 - 1, rows * cellSize);  // To the right of grid.
+			columnTotals = new Rectangle(grid.Left, (rows + 1) * cellSize + 1, Fixture.Games.Count * cellSize, cellSize * 2);  // Below grid.
+			dragThumbs = new Rectangle(grid.Left, (rows + 3) * cellSize + 1, Fixture.Games.Count * cellSize, cellSize);  // Below column totals.
 
 			graphics = e.Graphics;
 			graphics.SmoothingMode = SmoothingMode.None;
@@ -97,61 +108,95 @@ namespace Torn5.Controls
 				PaintGrid();
 				PaintPalette();
 			}
-			else
+			else if (toggled.Any())
 			{
-				if (e.ClipRectangle.Top < (rows + 3) * cellSize)
+				var toggledColumns = toggled.Select(p => p.X).ToList();
+				foreach (var cell in toggled)
 				{
-					PaintTeamNames();
-					PaintGrid();
-					PaintCells();
-					PaintColumnTotals();
-					PaintDifficulties();
-					PaintTopCaptions();
+					var team = Fixture.Teams[cell.Y];
+					if (Fixture.Games[cell.X].Teams.TryGetValue(team, out Colour colour))
+						FillCell(cell.Y, cell.X, colour);
+					else
+						FillCell(cell.Y, cell.X, Brushes.White);
 				}
 
-				PaintPalette();
+				foreach (var col in toggledColumns)
+					PaintColumnTotal(col);
+
+				PaintDifficulties();
+				toggled.Clear();
+			}
+			else if (dragged.Any())
+			{
+				PaintGrid();
+				PaintCells();
+				foreach (var col in dragged.Distinct())
+					PaintColumnTotal(col);
+				dragged.Clear();
+			}
+			else
+			{
+				if (e.ClipRectangle.Top < (rows + 2) * cellSize)
+				{
+					if (e.ClipRectangle.IntersectsWith(teamNames))
+						PaintTeamNames();
+
+					PaintGrid();
+					PaintCells();
+
+					if (e.ClipRectangle.IntersectsWith(columnTotals))
+						PaintColumnTotals();
+					if (e.ClipRectangle.IntersectsWith(difficulties))
+						PaintDifficulties();
+					if (e.ClipRectangle.Top < grid.Top)
+						PaintTopCaptions();
+				}
+
+				if (e.ClipRectangle.Bottom > (rows + 3) * cellSize)
+					PaintPalette();
 			}
 
-			//DrawStringAtCell(cellSize.ToString(), rows + 3, Fixture.Games.Count, cellSize);
+			if (e.ClipRectangle.IntersectsWith(dragThumbs))
+				PaintDragThumb();
 		}
 
 		private void PaintTeamNames()
 		{
 			for (int t = 0; t < Fixture.Teams.Count; t++)
-				FitText(Fixture.Teams[t].Name, 0, (t + 1) * cellSize, cellSize * 5, cellSize);
+				FitText(Fixture.Teams[t].Name, 0, (t + 1) * cellSize, teamNames.Width);
 		}
 
 		private void PaintGrid()
 		{
 			int rows = Fixture.Teams.Count;
-			graphics.FillRectangle(Brushes.White, gridLeft + 1, cellSize + 1, Fixture.Games.Count * cellSize - 2, rows * cellSize - 1);  // Erase old grid.
+			graphics.FillRectangle(Brushes.White, grid.Left + 1, grid.Top + 1, grid.Width - 2, grid.Height - 2);  // Erase old grid.
 
 			for (int row = 1; row < rows; row++)  // Draw horizontals.
-				graphics.DrawLine(Pens.LightGray, gridLeft, (row + 1) * cellSize, gridLeft + Math.Min(Fixture.Games.Count * cellSize, DisplayRectangle.Right), (row + 1) * cellSize);
+				graphics.DrawLine(Pens.LightGray, grid.Left, (row + 1) * cellSize, grid.Right, (row + 1) * cellSize);
 
 			for (int col = 0; col < Fixture.Games.Count; col++)  // Draw verticals.
 			{
 				int session = Sessions.FindIndex(s => s.First == col);
 
 				if (session == -1)
-					graphics.DrawLine(Pens.LightGray, gridLeft + col * cellSize, cellSize, gridLeft + col * cellSize, Math.Min((rows + 1) * cellSize, DisplayRectangle.Bottom));
+					graphics.DrawLine(Pens.LightGray, grid.Left + col * cellSize, cellSize, grid.Left + col * cellSize, (rows + 1) * cellSize);
 				else  // Lines at the start of a session are drawn darker, and their tops are higher.
-					graphics.DrawLine(Pens.Black, gridLeft + col * cellSize, session == 0 || Sessions[session - 1].Break == BreakType.Night ? 1 : cellSize / 2,
-						gridLeft + col * cellSize, Math.Min((rows + 1) * cellSize, DisplayRectangle.Bottom));
+					graphics.DrawLine(Pens.Black, grid.Left + col * cellSize, session == 0 || Sessions[session - 1].Break == BreakType.Night ? 1 : cellSize / 2,
+						grid.Left + col * cellSize, (rows + 1) * cellSize);
 			}
 
 			// Draw remaining three sides of black outline. Last, so it doesn't get overpainted.
-			graphics.DrawLine(Pens.Black, gridLeft, cellSize, gridLeft + Math.Min(Fixture.Games.Count * cellSize, DisplayRectangle.Right), cellSize);
-			graphics.DrawLine(Pens.Black, gridLeft, (rows + 1) * cellSize, gridLeft + Math.Min(Fixture.Games.Count * cellSize, DisplayRectangle.Right), (rows + 1) * cellSize);
-			graphics.DrawLine(Pens.Black, gridLeft + Fixture.Games.Count * cellSize, cellSize, gridLeft + Fixture.Games.Count * cellSize, Math.Min((rows + 1) * cellSize, DisplayRectangle.Bottom));
+			graphics.DrawLine(Pens.Black, grid.Left, grid.Top, grid.Right, grid.Top);
+			graphics.DrawLine(Pens.Black, grid.Left, grid.Bottom, grid.Right, grid.Bottom);
+			graphics.DrawLine(Pens.Black, grid.Right, grid.Top, grid.Right, grid.Bottom);
 		}
 
 		private void PaintTopCaptions()
 		{
 			foreach (var session in Sessions)
-				FitText(session.Start.ToString("t") + " " + session.Start.FriendlyDate(), gridLeft + session.First * cellSize, 0, (session.Last - session.First + 1) * cellSize, cellSize);
+				FitText(session.Start.ToString("t") + " " + session.Start.FriendlyDate(), grid.Left + session.First * cellSize, 0, (session.Last - session.First + 1) * cellSize);
 
-			FitText("Difficulty", gridLeft + Fixture.Games.Count * cellSize + 1, 0, cellSize * 5, cellSize);
+			FitText("Difficulty", grid.Right + 1, 0, cellSize * 5);
 		}
 
 		private void PaintCells()
@@ -167,7 +212,7 @@ namespace Torn5.Controls
 			int games = Fixture.Games.Count;
 			int rows = Fixture.Teams.Count;
 
-			graphics.FillRectangle(Brushes.White, gridLeft, (rows + 1) * cellSize + 1, games * cellSize, cellSize * 2);  // Erase old totals.
+			graphics.FillRectangle(Brushes.White, columnTotals);  // Erase old totals.
 
 			for (int col = 0; col < games; col++)
 				PaintOneColumnTotal(rows, col, false);
@@ -180,7 +225,7 @@ namespace Torn5.Controls
 		private void PaintColumnTotal(int col)
 		{
 			int rows = Fixture.Teams.Count;
-			graphics.FillRectangle(Brushes.White, gridLeft + col * cellSize - 1, (rows + 1) * cellSize + 1, cellSize + 2, cellSize * 2);  // Erase old totals.
+			graphics.FillRectangle(Brushes.White, columnTotals.Left + col * cellSize - 1, columnTotals.Top, cellSize + 2, columnTotals.Height);  // Erase old totals.
 
 			PaintOneColumnTotal(rows, col, false);
 			PaintOneColumnTotal(rows + 1, col, true);
@@ -196,10 +241,23 @@ namespace Torn5.Controls
 			DrawStringAtCell(count.ToString(), row, col, count < Math.Floor(average) || count > Math.Ceiling(average) ? Color.FromArgb(0xFF, 0xA0, 0xA0) : default);
 		}
 
+		private void PaintDragThumb()
+		{
+			using (var brush = new SolidBrush(BackColor))
+				graphics.FillRectangle(brush, dragThumbs);
+
+			if (dragThumb == -1)
+				return;
+
+			graphics.DrawRectangle(Pens.Gray, grid.Left + dragThumb * cellSize, (Fixture.Teams.Count + 3) * cellSize + 1, cellSize - 1, cellSize - 2);
+			using (var brush = new HatchBrush(HatchStyle.DarkVertical, Color.Gray, BackColor))
+				graphics.FillRectangle(brush, grid.Left + dragThumb * cellSize + 2, (Fixture.Teams.Count + 3) * cellSize + 4, cellSize - 4, cellSize - 6);
+		}
+
 		private void PaintDifficulties()
 		{
 			int rows = Fixture.Teams.Count;
-			var difficulties = new float[rows];
+			var difficultyScores = new float[rows];
 			var counts = new int[rows];
 			var averages = new float[rows];
 
@@ -212,29 +270,24 @@ namespace Torn5.Controls
 				var indexesPlayingThisGame = fg.Teams.Where(x => teamIndexes.ContainsKey(x.Key) && x.Value != Colour.Referee).Select(x => teamIndexes[x.Key]);
 				foreach (var index in indexesPlayingThisGame)
 				{
-					difficulties[index] += (indexesPlayingThisGame.Sum() - index) / (indexesPlayingThisGame.Count() - 1F);
+					difficultyScores[index] += (indexesPlayingThisGame.Sum() - index) / (indexesPlayingThisGame.Count() - 1F);
 					counts[index]++;
 				}
 			}
 
 			for (int row = 0; row < rows; row++)
-				averages[row] = difficulties[row] / counts[row] + 1;
+				averages[row] = difficultyScores[row] / counts[row] + 1;
 
 			float max = averages.Count() == 0 ? 1 : averages.Max();
-			int difficultiesWidth = cellSize * 5;
 
-			Brush brush = new SolidBrush(Color.FromArgb(0xFF, 0xC0, 0xA0));  // Orange.
+			graphics.FillRectangle(Brushes.White, difficulties);  // Erase right-hand side text etc.
 
-			int difficultiesLeft = gridLeft + Fixture.Games.Count * cellSize + 1;
+			using (Brush orange = new SolidBrush(Color.FromArgb(0xFF, 0xC0, 0xA0)))
+				for (int row = 0; row < rows; row++)
+					graphics.FillRectangle(orange, difficulties.Left, (row + 1) * cellSize + 1, averages[row] / max * difficulties.Width, cellSize - 1);  // Chart bar.
 
-			graphics.FillRectangle(Brushes.White, difficultiesLeft, cellSize, cellSize * 5, rows * cellSize);  // Erase right-hand side text etc.
-
-			// Draw difficulty text and chart.
 			for (int row = 0; row < rows; row++)
-			{
-				graphics.FillRectangle(brush, difficultiesLeft, (row + 1) * cellSize + 1, averages[row] / max * difficultiesWidth, cellSize - 1);
-				graphics.DrawString(averages[row].ToString("0.##"), font, Brushes.Black, difficultiesLeft, (row + 1) * cellSize - 2);
-			}
+				graphics.DrawString(averages[row].ToString("0.##"), font, Brushes.Black, difficulties.Left, (row + 1) * cellSize - 2);
 		}
 
 		/// <summary>Paint coloured cells onto grid to show teams in games.</summary>
@@ -284,28 +337,28 @@ namespace Torn5.Controls
 				using (var brush = new SolidBrush(background))
 					FillCell(row, col, brush);
 
-			var cell = new Rectangle(gridLeft + (col - 1) * cellSize, (row + 1) * cellSize + 1, cellSize * 3, cellSize);
+			var cell = new Rectangle(grid.Left + (col - 1) * cellSize, (row + 1) * cellSize + 1, cellSize * 3, cellSize);
 			var stringFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 			graphics.DrawString(text, font, Brushes.Black, cell, stringFormat);
 		}
 
-		void EnsureColour(Colour colour)
+		private void EnsureColour(Colour colour)
 		{
 			if (!coloursUsed.Contains(colour))
 				coloursUsed.Add(colour);
 		}
 
-		private void FitText(string text, float x, float y, float width, float height)
+		private void FitText(string text, float x, float y, float width)
 		{
 			var textSize = graphics.MeasureString(text, font);
 			var tempFont = textSize.Width <= width ? font : new Font(font.Name, font.Size * width / textSize.Width);
-			graphics.DrawString(text, tempFont, Brushes.Black, x, y + (height - tempFont.Height) / 2);
+			graphics.DrawString(text, tempFont, Brushes.Black, x, y + (cellSize - tempFont.Height) / 2);
 		}
 
 		/// <summary>Fill a single grid cell with the specified brush.</summary>
 		private void FillCell(int row, int col, Brush brush)
 		{
-			graphics.FillRectangle(brush, gridLeft + col * cellSize + 1, (row + 1) * cellSize + 1, cellSize - 1, cellSize - 1);
+			graphics.FillRectangle(brush, grid.Left + col * cellSize + 1, (row + 1) * cellSize + 1, cellSize - 1, cellSize - 1);
 		}
 
 		/// <summary>Fill a single grid cell with a representation of the team colour.</summary>
@@ -371,28 +424,41 @@ namespace Torn5.Controls
 			setOrClear = InGrid(point) ? (Fixture.Games[point.X].Teams.ContainsKey(Fixture.Teams[point.Y]) ? SetOrClear.Clearing : SetOrClear.Setting) : SetOrClear.Neither;
 			Toggle();
 
-			dragging = Fixture.Games.Valid(point.X) && (point.Y == Fixture.Teams.Count || point.Y == Fixture.Teams.Count + 1);
-			if (dragging)
-			{
-				dragFromColumn = point.X;
-				PaintDragMark(point.X);
-			}
+			dragging = Fixture.Games.Valid(point.X) && Fixture.Teams.Count <= point.Y && point.Y <= Fixture.Teams.Count + 2;
 		}
 
 		private void GridEditorMouseMove(object sender, MouseEventArgs e)
 		{
 			var newPoint = GridPosition();
-			if (newPoint != point && InGrid(newPoint))
+
+			if (newPoint.X != point.X && dragging)
+			{
+				if (Fixture.Games.Valid(point.X) && Fixture.Games.Valid(newPoint.X))
+				{
+					var gameToMove = Fixture.Games[point.X];
+					Fixture.Games.Remove(gameToMove);
+					Fixture.Games.Insert(newPoint.X, gameToMove);
+					dragged.Add(point.X);
+					dragged.Add(newPoint.X);
+					dragThumb = newPoint.X;
+					Invalidate(new Rectangle(grid.Left + Math.Min(point.X, newPoint.X) * cellSize, grid.Top, (Math.Abs(point.X - newPoint.X) + 1) * cellSize, (Fixture.Teams.Count + 4) * cellSize));
+				}
+				point = newPoint;
+			}
+			else if (newPoint != point && InGrid(newPoint))
 			{
 				point = newPoint;
 				Toggle();
 			}
-
-			if (dragging && point.X != newPoint.X)
+			else if (Fixture.Games.Valid(newPoint.X) && Fixture.Teams.Count <= newPoint.Y && newPoint.Y <= Fixture.Teams.Count + 2)
+			{  // Hovering over the region where we display thumbs.
+				dragThumb = newPoint.X;
+				Invalidate(dragThumbs);
+			}
+			else if (dragThumb != -1)
 			{
-				PaintColumnTotal(point.X);
-				point = newPoint;
-				PaintDragMark(point.X);
+				dragThumb = -1;
+				Invalidate(dragThumbs);
 			}
 		}
 
@@ -411,37 +477,26 @@ namespace Torn5.Controls
 				if (button != default)
 					button.Colour = c;
 
-				Invalidate(new Rectangle(gridLeft, (Fixture.Teams.Count + 4) * cellSize + 1, cellSize * 19, cellSize));
+				Invalidate(new Rectangle(grid.Left, (Fixture.Teams.Count + 4) * cellSize + 1, cellSize * 19, cellSize));
 			}
 
 			mouseButton = MouseButtons.None;
 			setOrClear = SetOrClear.Neither;
-
-			if (dragging)
-			{
-				if (dragFromColumn == upPoint.X)
-					PaintColumnTotal(point.X);
-				else if (Fixture.Games.Valid(point.X) && Fixture.Games.Valid(dragFromColumn))
-				{
-					var gameToMove = Fixture.Games[dragFromColumn];
-					Fixture.Games.Remove(gameToMove);
-					Fixture.Games.Insert(upPoint.X, gameToMove);
-					Invalidate();
-				}
-			}
 			dragging = false;
+			Invalidate(new Rectangle(grid.Left + upPoint.X * cellSize, grid.Bottom, cellSize, cellSize * 3));
 		}
 
 		private void GridEditorMouseLeave(object sender, EventArgs e)
 		{
 			mouseButton = MouseButtons.None;
 			setOrClear = SetOrClear.Neither;
+			dragging = false;
 		}
 
 		private Point GridPosition()
 		{
 			var newPoint = PointToClient(Cursor.Position);
-			return new Point((newPoint.X - gridLeft) / cellSize, newPoint.Y / cellSize - 1);
+			return new Point((newPoint.X - grid.Left) / cellSize, newPoint.Y / cellSize - 1);
 		}
 
 		private bool InGrid(Point point)
@@ -454,33 +509,21 @@ namespace Torn5.Controls
 			if (setOrClear == SetOrClear.Neither)
 				return;
 
-			graphics = CreateGraphics();
 			var fixtureGameTeams = Fixture.Games[point.X].Teams;
 			var team = Fixture.Teams[point.Y];
 
-			switch (setOrClear)
+			if (setOrClear == SetOrClear.Setting)
+				fixtureGameTeams[team] = buttons.Find(b => (b.MouseButton & mouseButton) != 0).Colour;
+
+			if (setOrClear == SetOrClear.Setting || (setOrClear == SetOrClear.Clearing && fixtureGameTeams.Remove(team)))
 			{
-				case SetOrClear.Setting:
-					Colour c = buttons.Find(b => (b.MouseButton & mouseButton) != 0).Colour;
-					fixtureGameTeams[team] = c;
-					FillCell(point.Y, point.X, c);
-					break;
-				case SetOrClear.Clearing:
-					if (fixtureGameTeams.Remove(team))
-						FillCell(point.Y, point.X, Brushes.White);
-					break;
+				toggled.Add(point);
+
+				Invalidate(new Rectangle(grid.Left + point.X * cellSize + 1, grid.Top + point.Y * cellSize + 1, cellSize - 1, cellSize - 1));  // Invalidate the interior of the cell but not its border lines.
+				Invalidate(new Rectangle(columnTotals.Left + point.X * cellSize, columnTotals.Top, cellSize, columnTotals.Height));
+				Invalidate(difficulties);
+				Changed?.Invoke(this, new EventArgs());
 			}
-
-			PaintColumnTotal(point.X);
-			PaintDifficulties();
-			Changed?.Invoke(this, new EventArgs());
-		}
-
-		private void PaintDragMark(int col)
-		{
-			graphics = CreateGraphics();
-			graphics.DrawLine(Pens.Black, gridLeft + col * cellSize, (Fixture.Teams.Count + 1) * cellSize + 3, gridLeft + col * cellSize, (Fixture.Teams.Count + 3) * cellSize - 2);
-
 		}
 	}
 }
