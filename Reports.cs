@@ -3551,9 +3551,10 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 			bitmap.SetResolution(96, 96);
 			var graphics = Graphics.FromImage(bitmap);
 
-			var font = new Font("Arial", 12);
+			var numberFont = new Font("Verdana", 12);
+
 			graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-			float textHeight = graphics.MeasureString("0", font).Height;
+			float textHeight = graphics.MeasureString("0", numberFont).Height;
 
 			// Draw "horizontal" (actually skewed) gridlines and labels. 
 			var gridPen = new Pen(Color.Gray);
@@ -3566,8 +3567,8 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 			{
 				graphics.DrawLine(gridPen, 0, origin - i * pixelsPerScore, bitmap.Width, origin - i * pixelsPerScore + skew * duration);  // "Horizontal" gridline showing score value.
 				string caption = ToK(i);
-				graphics.DrawString(caption, font, Brushes.Gray, 0, origin - i * pixelsPerScore - (skew < 0 ? 0 : textHeight));
-				graphics.DrawString(caption, font, Brushes.Gray, bitmap.Width - graphics.MeasureString(caption, font).Width, origin - i * pixelsPerScore + skew * duration - (skew < 0 ? textHeight : 0));
+				graphics.DrawString(caption, numberFont, Brushes.Gray, 0, origin - i * pixelsPerScore - (skew < 0 ? 0 : textHeight));
+				graphics.DrawString(caption, numberFont, Brushes.Gray, bitmap.Width - graphics.MeasureString(caption, numberFont).Width, origin - i * pixelsPerScore + skew * duration - (skew < 0 ? textHeight : 0));
 			}
 
 			// Draw vertical gridlines, once per minute.
@@ -3588,7 +3589,7 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 			// Write time labels to the right of vertical gridlines.
 			int spacing = minutes < 6 ? 1 : minutes % 2 == 0 ? 2 : minutes % 3 == 0 ? 3 : minutes % 5 == 0 ? 5 : 1;
 			for (var i = spacing; i < minutes; i += spacing)
-				graphics.DrawString(i.ToString(), font, Brushes.Gray, i * 60, yMin);
+				graphics.DrawString(i.ToString(), numberFont, Brushes.Gray, i * 60, yMin);
 
 			var playerIds = game.ServerGame.Players.Select(p => p.ServerPlayerId).Distinct();
 			var playerTeams = new Dictionary<string, GameTeam>();  // Dictionary to let us quickly find a player's team.
@@ -3652,6 +3653,14 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 
 			colourPens.RemoveRange(0, 2);  // Remove the outer faint colors. When we re-draw base hit circles further down, we don't want to draw the faint colors over the top of our wiggly lines.
 
+			var textFont = new Font("Atkinson Hyperlegible Next", 13);
+			if (textFont.Name != "Atkinson Hyperlegible Next")
+			{
+				textFont = new Font("Atkinson Hyperlegible", 13);
+				if (textFont.Name != "Atkinson Hyperlegible")
+					textFont = new Font("Verdana", 12);
+			}
+
 			foreach (var wormEvent in wormEvents)
 			{
 				Event thisEvent = wormEvent.Event;
@@ -3669,16 +3678,17 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 					if (serverPlayer != null)
 					{
 						// Show the alias of the player who destroyed the base.
-						var brush = new SolidBrush(wormEvent.GameTeam.Colour.ToDarkColor());
-						float aliasWidth = graphics.MeasureString(serverPlayer.Alias, font).Width;
+						float aliasWidth = graphics.MeasureString(serverPlayer.Alias, textFont).Width;
 
-						if (yMin == toY && wormEvent.ToPoint.X > aliasWidth)  // If this is currently the top team, and there's room,
-							graphics.DrawString(serverPlayer.Alias, font, brush, wormEvent.FromPoint.X - aliasWidth, toY);  // write their label above and to the left of the destroy;
-						else
-						{
-							graphics.DrawString(serverPlayer.Alias, font, brush, wormEvent.ToPoint.X + 3, (wormEvent.FromPoint.Y + toY) / 2);  // otherwise, draw it to the right.
-							yMax = Math.Max((wormEvent.FromPoint.Y + toY) / 2 + textHeight, yMax);
-						}
+						using (var brush = new SolidBrush(wormEvent.GameTeam.Colour.ToDarkColor()))
+							if ((yMin == toY && wormEvent.FromPoint.X > aliasWidth) ||  // If this is currently the top team, and there's room,
+									wormEvent.ToPoint.X + 3 + aliasWidth > bitmap.Width)  // or there's _not_ room on the right,
+								graphics.DrawString(serverPlayer.Alias, textFont, brush, wormEvent.FromPoint.X - aliasWidth, (int)toY);  // write their label above and to the left of the destroy;
+							else
+							{
+								graphics.DrawString(serverPlayer.Alias, textFont, brush, wormEvent.ToPoint.X + 3, (int)((wormEvent.FromPoint.Y + toY) / 2));  // otherwise, draw it to the right.
+								yMax = Math.Max((wormEvent.FromPoint.Y + toY) / 2 + textHeight, yMax);
+							}
 					}
 				}
 			}
@@ -3687,22 +3697,29 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 			yMin = Math.Max(yMin - 1, 0);
 			bitmap = bitmap.Clone(new RectangleF(0, yMin, bitmap.Width, Math.Max(Math.Min(yMax + 2, bitmap.Height) - yMin, 1)), bitmap.PixelFormat);
 
+			int vOffset = numberFont.Name == textFont.Name ? 0 : 1;  // Verdana has different font metrics from Atkinson. If they are both appearing on the same line, offset the Verdana down by one pixel to get it to line up.
+
 			// Write team names and scores in upper left corner.
 			if (game.Teams.Count <= 4 && bitmap.Height > game.Teams.Count * textHeight)
 			{
 				graphics = Graphics.FromImage(bitmap);
 				graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+				float nameWidth = 0;
 
 				for (int i = 0; i < game.Teams.Count; i++)
 				{
 					var leagueTeam = league.LeagueTeam(game.Teams[i]);
 					if (leagueTeam != null)
 					{
-						var brush = new SolidBrush(game.Teams[i].Colour.ToDarkColor());
-						graphics.DrawString(leagueTeam.Name + " " + game.Teams[i].Score.ToString("N0", CultureInfo.CurrentCulture),
-											font, brush, 30, textHeight * i);
+						nameWidth = Math.Max(graphics.MeasureString(leagueTeam.Name + " ", textFont).Width, nameWidth);
+						using (var brush = new SolidBrush(game.Teams[i].Colour.ToDarkColor()))
+							graphics.DrawString(leagueTeam.Name, textFont, brush, 30, (int)textHeight * i);
 					}
 				}
+
+				for (int i = 0; i < game.Teams.Count; i++)
+					using (var brush = new SolidBrush(game.Teams[i].Colour.ToDarkColor()))
+						graphics.DrawString(game.Teams[i].Score.ToString("N0", CultureInfo.CurrentCulture), numberFont, brush, nameWidth + 30, (int)textHeight * i + vOffset);
 			}
 
 			return bitmap;
