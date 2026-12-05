@@ -534,7 +534,7 @@ xhrKey.send();
 				if (game == null)
 					return Error(context, 404, "<html><body>No games found on or after {0}.<br>{1}</body></html>", day, rawUrl);
 
-				Reports.EnsureEvents(ExportFolder, holder.League, game);
+				game.EnsureEvents(ExportFolder, holder.League);
 				return ReportPages.GamePage(holder.League, game);
 			}
 			else if (lastPart.StartsWith("game2", StringComparison.OrdinalIgnoreCase))
@@ -545,7 +545,7 @@ xhrKey.send();
 				if (game == null)
 					return Error(context, 404, "<html><body>No game found at {0}.<br>{1}</body></html>", dt, rawUrl);
 
-				Reports.EnsureEvents(ExportFolder, holder.League, game);
+				game.EnsureEvents(ExportFolder, holder.League);
 				return ReportPages.GamePage(holder.League, game);
 			}
 			else if (lastPart.StartsWith("team", StringComparison.OrdinalIgnoreCase))
@@ -669,7 +669,7 @@ xhrKey.send();
 			if (league == null)
 				return "No league found.";
 
-			Reports.EnsureEvents(ExportFolder, league, game);
+			game.EnsureEvents(ExportFolder, league);
 			bool detailed = game.ServerGame != null && game.ServerGame.Events.Any() && !game.ServerGame.InProgress;
 			StringBuilder sb = new StringBuilder();
 
@@ -952,7 +952,7 @@ xhrKey.send();
 				string gameTitle = "";
 
 				foreach (Game game in dayGames)
-					Reports.EnsureEvents(path, holder.League, game);
+					game.EnsureEvents(path, holder.League);
 
 				foreach (Game game in dayGames)
 				{
@@ -962,7 +962,6 @@ xhrKey.send();
 						gameTitle = game.Title;
 					}
 
-					Reports.EnsureEvents(path, holder.League, game);
 					bool thisDetailed = game.ServerGame != null && game.ServerGame.Events.Any() && !game.ServerGame.InProgress;
 
 					reports.Add(new ZoomHtmlInclusion("<a name=\"game" + game.Time.ToString("HHmm", CultureInfo.InvariantCulture) + "\">" +

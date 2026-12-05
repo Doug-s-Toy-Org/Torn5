@@ -302,6 +302,9 @@
     <Compile Include="Controls\GridEditor.Designer.cs">
       <DependentUpon>GridEditor.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\NumericUpDownMask.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Controls\PointPercent.cs">
       <SubType>UserControl</SubType>
     </Compile>

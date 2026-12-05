@@ -1552,6 +1552,11 @@ namespace Torn.Report
 			int colours = game.Teams.Select(gt => gt.Colour).Distinct().Count();
 			var teams = game.Teams.Count >= colours * 2 ? game.Teams.OrderBy(gt => gt.Colour).ThenBy(gt => -gt.Points).ThenBy(gt => -gt.Score).ToList() : game.Teams;  // For a game like Lord of the Ring, group teams of the same colour together.
 
+			bool showVictoryPoints = league.VictoryPointsHighScore != 0 || league.VictoryPointsProportional != 0 ||
+				league.VictoryPointsPerBaseDestroyed != 0 || league.VictoryPointsPerBaseConceded != 0 || league.SweepBonus != 0;
+			if (showVictoryPoints)
+				report.Columns[0].Text = "Points";
+
 			var gameTotal = new GamePlayer();
 
 			double maxScore = double.MinValue;
@@ -1567,7 +1572,10 @@ namespace Torn.Report
 					playerRow = new ZRow();
 
 					Color color = (gamePlayer.Colour == Colour.None ? gameTeam.Colour : gamePlayer.Colour).ToColor();
-					playerRow.Add(new ZCell(game.Rank(gamePlayer.PlayerId), ChartType.None, "N0", color));  // Rank
+					if (showVictoryPoints)
+						playerRow.Add(new ZCell());
+					else
+						playerRow.Add(new ZCell(game.Rank(gamePlayer.PlayerId)));  // Rank
 
 					if (league.LeaguePlayer(gamePlayer) == null)
 						playerRow.Add(new ZCell("Player " + gamePlayer.PlayerId, color));
@@ -1612,7 +1620,10 @@ namespace Torn.Report
 					Color teamColor = gameTeam.Colour.ToColor();
 					teamColor = Color.FromArgb(teamColor.A, (int)(teamColor.R * 0.75), (int)(teamColor.G * 0.75), (int)(teamColor.B * 0.75));
 
-					teamRow.Add(new ZCell());  // Rank.
+					if (showVictoryPoints)
+						teamRow.Add(new ZCell(gameTeam.Points, ChartType.Bar));  // Victory Points.
+					else
+						teamRow.Add(new ZCell());  // Rank.
 
 					if (league.LeagueTeam(gameTeam) == null)
 						teamRow.Add(new ZCell("Team " + (gameTeam.TeamId ?? -1).ToString(CultureInfo.InvariantCulture), teamColor));
@@ -1705,9 +1716,9 @@ namespace Torn.Report
 							else if (player1 is ServerPlayer p1 && player2 is ServerPlayer p2)
 							{
 								int count = game.ServerGame.Events.Count(x => x.ServerPlayerId == p1.ServerPlayerId && x.OtherPlayer == p2.ServerPlayerId && x.Event_Type < 14);
-								cell = BlankZero(count, ChartType.Bar, gameTeam == gameTeam2 ? row[0].Color : Color.Empty);
+								cell = BlankZero(count, ChartType.Bar, gameTeam == gameTeam2 ? row[1].Color : Color.Empty);
 								if (gameTeam != gameTeam2)
-									cell.BarColor = ZReportColors.Darken(row[0].Color);
+									cell.BarColor = ZReportColors.Darken(row[1].Color);
 								maxHits = Math.Max(maxHits, count);
 							}
 							else
@@ -1962,7 +1973,7 @@ Base hits and destroys are shown with a mark in the colour of the base hit. Base
 				if (from < league.Game(gameTeam).Time && league.Game(gameTeam).Time < to)
 				{
 					var game = league.Game(gameTeam);
-					EnsureEvents(path, league, game);
+					game.EnsureEvents(path, league);
 					if (game.Time.Date > previousGameDate)  // We've crossed a date boundary, so
 						report.AddRow(new ZRow()).Add(new ZCell(game.Time.ToShortDateString()));  // Create a row to show the new date.
 
@@ -2459,7 +2470,7 @@ Base hits and destroys are shown with a mark in the colour of the base hit. Base
 					!game.Teams.Any(t => t.Points != 0))
 					AddSanityCheckRow(report, league, game, null, "Game does not have victory points set.");
 
-				EnsureEvents(path, league, game);
+				game.EnsureEvents(path, league);
 			}
 
 			if (games.Count(g => g.ServerGame?.EndTime != null) > league.GameCount() * 0.9)  // if most games have end times
@@ -4198,62 +4209,6 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 		{
 			report.Description = description;
 			return report;
-		}
-
-		private class ListViewItemConverter : JsonConverter
-		{
-			public override bool CanConvert(Type objectType)
-			{
-				return objectType == typeof(System.Windows.Forms.ListViewItem);
-			}
-
-			public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
-			{
-				return null;
-			}
-
-			public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
-			{
-				writer.WriteStartObject();
-				writer.WriteEndObject();
-			}
-		}
-
-		/// <summary>If this game doesn't have detailed events loaded, try to load them from JSON log file.</summary>
-		public static bool EnsureEvents(string logPath, League league, Game game)
-		{
-			if (game.ServerGame?.Events?.Any() ?? false)
-				return true;  // Game is already loaded.
-
-			if (string.IsNullOrEmpty(logPath))
-				return false;
-
-			string fileName = Path.Combine(logPath, "json", "game" + game.Time.ToString("yyyy-MM-ddTHH_mm_ss") + ".json");
-
-			try
-			{
-				string text = File.ReadAllText(fileName);
-				var sg = JsonConvert.DeserializeObject<ServerGame>(text, new ListViewItemConverter());
-
-				game.ServerGame = sg;
-				sg.League = league;
-				sg.Game = game;
-				if (sg.Events.Any())
-				{
-					var duration = sg.Events.Last().Time.Subtract(game.Time);
-					if (duration.Seconds > 54)  // If this game time appears to be a few seconds short of a whole number of minutes, it probably _is_ a whole number of minutes, but no events occurred in the last few seconds,
-						duration = TimeSpan.FromMinutes(Math.Round(duration.TotalMinutes));  // so round up.
-					sg.EndTime = game.Time + duration;
-				}
-
-				game.ReplacePlayers();
-			}
-			catch
-			{
-				return false;
-			}
-
-			return true;
 		}
 	}
 

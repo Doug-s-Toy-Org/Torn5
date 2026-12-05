@@ -34,28 +34,23 @@ namespace Torn.UI
 
 			BuildTree(League.Teams());
 
-			totalScore.Checked = League.VictoryPoints.Count == 0;
-			victoryPoints.Checked = League.VictoryPoints.Any();
+			totalScore.Checked = League.VictoryPoints.Count == 0 && League.VictoryPointsHighScore == 0 && League.VictoryPointsProportional == 0 &&
+				League.VictoryPointsPerBaseDestroyed == 0 && League.VictoryPointsPerBaseConceded == 0 && League.SweepBonus == 0;
+			victoryPoints.Checked = !totalScore.Checked;
 			hitsTieBreak.Checked = League.HitsTieBreak;
-			hitsTieBreak.Enabled = victoryPoints.Checked;
 			zeroVps.Checked = League.ZeroVps;
-			zeroVps.Enabled = victoryPoints.Checked;
 			halfVps.Checked = League.HalfVps;
-			halfVps.Enabled = victoryPoints.Checked;
-			zeroedTieBreak.Enabled = victoryPoints.Checked;
 			zeroedTieBreak.Checked = League.ZeroedTieBreak;
 			zeroElimed.Checked = League.ZeroElimed;
 
 			for (int i = 0; i < League.VictoryPoints.Count; i++)
 				SetVictoryBox(i, League.VictoryPoints[i]);
 
-			labelHighScore.Enabled = victoryPoints.Checked;
-			numericHighScore.Enabled = victoryPoints.Checked;
 			numericHighScore.Value = (decimal)League.VictoryPointsHighScore;
 			numericProportional.Value = (decimal)League.VictoryPointsProportional;
-
-			sweepBonus.Enabled = victoryPoints.Checked;
-			sweepBonus.Value = (decimal)League.SweepBonus;
+			numericBaseDestroyed.Value = (decimal)League.VictoryPointsPerBaseDestroyed;
+			numericBaseConceded.Value = (decimal)League.VictoryPointsPerBaseConceded;
+			sweepBonus.Value = League.SweepBonus;
 
 			radioButtonPercent.Checked = League.HandicapStyle == HandicapStyle.Percent;
 			radioButtonPlus.Checked = League.HandicapStyle == HandicapStyle.Plus;
@@ -64,17 +59,22 @@ namespace Torn.UI
 
 			RankCheckedChanged(null, null);
 
-
 			loading = true;
-			// Load Grades.
-			SetGradeBox(League.Grades.Count);
-			for (int grade = 0; grade < League.Grades.Count; grade++)
-				Grades[grade].Grade = League.Grades[grade];
-			// Load Point Percent
-			SetPointPercentBox(League.PointPercents.Count);
-			for (int i = 0; i < League.PointPercents.Count; i++)
-				PointPercents[i].pointPercent = League.PointPercents[i];
-			loading = false;
+			try
+			{
+				// Load Grades.
+				SetGradeBox(League.Grades.Count);
+				for (int grade = 0; grade < League.Grades.Count; grade++)
+					Grades[grade].Grade = League.Grades[grade];
+				// Load Point Percent
+				SetPointPercentBox(League.PointPercents.Count);
+				for (int i = 0; i < League.PointPercents.Count; i++)
+					PointPercents[i].pointPercent = League.PointPercents[i];
+			}
+			finally
+			{
+				loading = false;
+			}
 
 			teamSize.Value = League.ExpectedTeamSize;
 			missingPlayerPenalty.Value = League.MissingPlayerPenalty;
@@ -325,15 +325,12 @@ namespace Torn.UI
 
 		void RankCheckedChanged(object sender, EventArgs e)
 		{
-			foreach (var c in leaguePage.Controls)
-				if (c is Label label && label.Text.StartsWith("Points for "))
-					label.Enabled = victoryPoints.Checked;
+			AbleControls(leaguePage);
+			AbleControls(panelVPs);
+			AbleControls(groupBoxElimination);
 
 			foreach (var v in victory)
 				v.Enabled = victoryPoints.Checked;
-
-			labelHighScore.Enabled = victoryPoints.Checked;
-			numericHighScore.Enabled = victoryPoints.Checked;
 
 			if (totalScore.Checked)
 				League.VictoryPoints.Clear();
@@ -346,11 +343,13 @@ namespace Torn.UI
 				if (victory.Count == 0)
 					SetVictoryBox(0);
 			}
-			hitsTieBreak.Enabled = victoryPoints.Checked;
-			zeroVps.Enabled = victoryPoints.Checked;
-			halfVps.Enabled = victoryPoints.Checked;
-			zeroedTieBreak.Enabled = victoryPoints.Checked;
-			sweepBonus.Enabled = victoryPoints.Checked;
+		}
+
+		void AbleControls(Control parent)
+		{
+			foreach (Control c in parent.Controls)
+				if (c.Tag is string tag && tag == "VP")
+					c.Enabled = victoryPoints.Checked;
 		}
 
 		/// <summary>Ensure that there is an i'th victory points box, and set its value.</summary>
@@ -370,10 +369,11 @@ namespace Torn.UI
 						Left = 3,
 						Top = 3 + victory.Count * 26,
 						Width = 79,
-						Parent = panelVPs
+						Parent = panelVPs,
+						Tag = "VP"
 					};
 
-					var victoryBox = new NumericUpDown
+					var victoryBox = new NumericUpDownMask
 					{
 						Left = 83,
 						Top = 1 + victory.Count * 26,
@@ -426,6 +426,16 @@ namespace Torn.UI
 		private void NumericProportionalValueChanged(object sender, EventArgs e)
 		{
 			League.VictoryPointsProportional = (double)numericProportional.Value;
+		}
+
+		private void NumericBaseDestroyedValueChanged(object sender, EventArgs e)
+		{
+			League.VictoryPointsPerBaseDestroyed = (double)numericBaseDestroyed.Value;
+		}
+
+		private void NumericBaseConcededValueChanged(object sender, EventArgs e)
+		{
+			League.VictoryPointsPerBaseConceded = (double)numericBaseConceded.Value;
 		}
 
 		void RadioButtonHandicapCheckedChanged(object sender, EventArgs e)

@@ -72,7 +72,7 @@ namespace TornWeb
 			};
 			teamDatas.Add(teamData);
 
-			var addedGame = league.CommitGame(serverGame, teamDatas, GroupPlayersBy.Alias);
+			var addedGame = league.CommitGame(serverGame, teamDatas, GroupPlayersBy.Alias, "");
 			addedGame.Teams[0].Colour = Colour.Red;
 			addedGame.Teams[1].Colour = Colour.Green;
 			return addedGame;

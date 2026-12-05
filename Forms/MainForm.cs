@@ -402,7 +402,7 @@ namespace Torn.UI
 					laserGameServer.PopulateGame(serverGame);
 					serverGames.Add(serverGame);
 
-					activeHolder.League.CommitGame(serverGame, teamDatas, groupPlayersBy);
+					activeHolder.League.CommitGame(serverGame, teamDatas, groupPlayersBy, exportFolder);
 
 					foreach (TeamBox teamBox in teamBoxes)
 					{

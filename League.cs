@@ -720,6 +720,62 @@ namespace Torn
 			return any;
 		}
 
+		private class ListViewItemConverter : Newtonsoft.Json.JsonConverter
+		{
+			public override bool CanConvert(Type objectType)
+			{
+				return objectType == typeof(ListViewItem);
+			}
+
+			public override object ReadJson(Newtonsoft.Json.JsonReader reader, Type objectType, object existingValue, Newtonsoft.Json.JsonSerializer serializer)
+			{
+				return null;
+			}
+
+			public override void WriteJson(Newtonsoft.Json.JsonWriter writer, object value, Newtonsoft.Json.JsonSerializer serializer)
+			{
+				writer.WriteStartObject();
+				writer.WriteEndObject();
+			}
+		}
+
+		/// <summary>If this game doesn't have detailed events loaded, try to load them from JSON log file.</summary>
+		public bool EnsureEvents(string logPath, League league)
+		{
+			if (ServerGame?.Events?.Any() ?? false)
+				return true;  // Game is already loaded.
+
+			if (string.IsNullOrEmpty(logPath))
+				return false;
+
+			string fileName = Path.Combine(logPath, "json", "game" + Time.ToString("yyyy-MM-ddTHH_mm_ss") + ".json");
+
+			try
+			{
+				string text = File.ReadAllText(fileName);
+				var sg = Newtonsoft.Json.JsonConvert.DeserializeObject<ServerGame>(text, new ListViewItemConverter());
+
+				ServerGame = sg;
+				sg.League = league;
+				sg.Game = this;
+				if (sg.Events.Any())
+				{
+					var duration = sg.Events.Last().Time.Subtract(Time);
+					if (duration.Seconds > 54)  // If this game time appears to be a few seconds short of a whole number of minutes, it probably _is_ a whole number of minutes, but no events occurred in the last few seconds,
+						duration = TimeSpan.FromMinutes(Math.Round(duration.TotalMinutes));  // so round up.
+					sg.EndTime = Time + duration;
+				}
+
+				ReplacePlayers();
+			}
+			catch
+			{
+				return false;
+			}
+
+			return true;
+		}
+
 		void RefreshHits()
 		{
 			hits = Players().Sum(p => p.HitsOn);
@@ -867,6 +923,12 @@ namespace Torn
 
 		/// <summary>Victory points allocated to all teams in a game proportional to their score: if this is set to 100 and the team scores are 50k, 30k and 20k, the proportional points awarded would be 50, 30 and 20.</summary>
 		public double VictoryPointsProportional { get; set; }
+
+		/// <summary>For each base this team destroys, get this many victory points.</summary>
+		public double VictoryPointsPerBaseDestroyed { get; set; }
+
+		/// <summary>Each time this team's own base is destroyed, get this many victory points.</summary>
+		public double VictoryPointsPerBaseConceded { get; set; }
 
 		/// <summary>If true, we will automatically calculate a team percentage handicap based on the team's players' grades.</summary>
 		public bool IsAutoHandicap { get; set; }
@@ -1105,6 +1167,8 @@ namespace Torn
 				victoryPoints = new Collection<double>(VictoryPoints.Select(item => item).ToList()),
 				VictoryPointsHighScore = VictoryPointsHighScore,
 				VictoryPointsProportional = VictoryPointsProportional,
+				VictoryPointsPerBaseDestroyed = VictoryPointsPerBaseDestroyed,
+				VictoryPointsPerBaseConceded = VictoryPointsPerBaseConceded,
 				Grades = Grades,
 				ExpectedTeamSize = ExpectedTeamSize,
 				MissingPlayerPenalty = MissingPlayerPenalty,
@@ -1240,9 +1304,8 @@ namespace Torn
 			return leaguePlayer == null ? "null" : leaguePlayer.Name;
 		}
 
-		public Game CommitGame(ServerGame serverGame, List<GameTeamData> teamDatas, GroupPlayersBy groupPlayersBy)
+		public Game CommitGame(ServerGame serverGame, List<GameTeamData> teamDatas, GroupPlayersBy groupPlayersBy, string logPath)
 		{
-			//Load(FileName);
 			var debug = new StringBuilder();
 			if (serverGame.Game == null)
 			{
@@ -1300,7 +1363,7 @@ namespace Torn
 			serverGame.League = this;
 
 			foreach (var teamData in teamDatas)
-				teamData.GameTeam.Points = CalculatePoints(teamData.GameTeam, groupPlayersBy);
+				teamData.GameTeam.Points = CalculatePoints(teamData.GameTeam, groupPlayersBy, logPath);
 
 			Save();
 			return game;
@@ -1463,6 +1526,8 @@ namespace Torn
 
 			VictoryPointsHighScore = root.GetDouble("High");
 			VictoryPointsProportional = root.GetDouble("Proportional");
+			VictoryPointsPerBaseDestroyed = root.GetDouble("PerBaseDestroyed");
+			VictoryPointsPerBaseConceded = root.GetDouble("PerBaseConceded");
 
 			XmlNode gradesNode = root.SelectSingleNode("grades");
 
@@ -1764,6 +1829,8 @@ namespace Torn
 
 			if (VictoryPointsHighScore != 0) doc.AppendNode(bodyNode, "High", VictoryPointsHighScore.ToString());
 			if (VictoryPointsProportional != 0) doc.AppendNode(bodyNode, "Proportional", VictoryPointsProportional.ToString());
+			if (VictoryPointsPerBaseDestroyed != 0) doc.AppendNode(bodyNode, "PerBaseDestroyed", VictoryPointsPerBaseDestroyed.ToString());
+			if (VictoryPointsPerBaseConceded != 0) doc.AppendNode(bodyNode, "PerBaseConceded", VictoryPointsPerBaseConceded.ToString());
 
 			XmlNode leagueTeamsNode = doc.CreateElement("leaguelist");
 			bodyNode.AppendChild(leagueTeamsNode);
@@ -2220,7 +2287,7 @@ namespace Torn
 		}
 
 		/// <summary>Calculate Victory Points for a team in a game.</summary>
-		public double CalculatePoints(GameTeam gameTeam, GroupPlayersBy groupPlayersBy)
+		public double CalculatePoints(GameTeam gameTeam, GroupPlayersBy groupPlayersBy, string logPath = default)
 		{
 			Game game = Game(gameTeam);
 			if (game != null)
@@ -2264,9 +2331,21 @@ namespace Torn
 				double totalScore = teams.Sum(gt => gt.Score);
 				double proportionalPoints = totalScore == 0 ? 0 : gameTeam.Score / totalScore * VictoryPointsProportional;
 
+				double basesPoints = 0;
+				if ((VictoryPointsPerBaseDestroyed != 0 || VictoryPointsPerBaseConceded != 0) && game.EnsureEvents(logPath, this))
+				{
+					// Calculate destroys and concedes from hit data.
+					var allBaseDestroys = game.ServerGame.Events.Where(e => e.Event_Type == 31);
+					var thisTeamColours = gameTeam.Players.Select(gp => gp.Colour).Distinct();
+					var thisTeamColour = thisTeamColours.Count() == 1 ? thisTeamColours.First() : Colour.None;
+
+					basesPoints = allBaseDestroys.Count(e => e.ServerTeamId == (int)thisTeamColour - 1) * VictoryPointsPerBaseDestroyed +
+								  allBaseDestroys.Count(e => e.OtherTeam == (int)thisTeamColour - 1) * VictoryPointsPerBaseConceded;
+				}
+
 				double sweepPoints = nonEliminatedTeams.Count() == 1 && !thisTeamEliminated ? SweepBonus : 0;
 
-				return gameTeam.PointsAdjustment + rankPoints + proportionalPoints + sweepPoints;
+				return gameTeam.PointsAdjustment + rankPoints + proportionalPoints + basesPoints + sweepPoints;
 			}
 
 			return 0;

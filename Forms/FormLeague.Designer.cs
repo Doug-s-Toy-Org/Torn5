@@ -51,19 +51,24 @@ namespace Torn.UI
 			this.panelRight = new System.Windows.Forms.Panel();
 			this.temTab = new System.Windows.Forms.TabControl();
 			this.leaguePage = new System.Windows.Forms.TabPage();
-			this.numericProportional = new System.Windows.Forms.NumericUpDown();
+			this.labelBaseConceded = new System.Windows.Forms.Label();
+			this.numericBaseConceded = new Torn5.Controls.NumericUpDownMask();
+			this.labelBaseDestroyed = new System.Windows.Forms.Label();
+			this.label12 = new System.Windows.Forms.Label();
+			this.numericBaseDestroyed = new Torn5.Controls.NumericUpDownMask();
+			this.numericProportional = new Torn5.Controls.NumericUpDownMask();
 			this.labelProportional = new System.Windows.Forms.Label();
 			this.panelVPs = new System.Windows.Forms.Panel();
-			this.groupBox4 = new System.Windows.Forms.GroupBox();
+			this.groupBoxElimination = new System.Windows.Forms.GroupBox();
 			this.zeroElimed = new System.Windows.Forms.CheckBox();
-			this.sweepBonus = new System.Windows.Forms.NumericUpDown();
+			this.sweepBonus = new Torn5.Controls.NumericUpDownMask();
 			this.halfVps = new System.Windows.Forms.CheckBox();
 			this.label10 = new System.Windows.Forms.Label();
 			this.label11 = new System.Windows.Forms.Label();
 			this.zeroVps = new System.Windows.Forms.CheckBox();
 			this.zeroedTieBreak = new System.Windows.Forms.CheckBox();
 			this.hitsTieBreak = new System.Windows.Forms.CheckBox();
-			this.numericHighScore = new System.Windows.Forms.NumericUpDown();
+			this.numericHighScore = new Torn5.Controls.NumericUpDownMask();
 			this.labelHighScore = new System.Windows.Forms.Label();
 			this.victoryPoints = new System.Windows.Forms.RadioButton();
 			this.totalScore = new System.Windows.Forms.RadioButton();
@@ -119,8 +124,10 @@ namespace Torn.UI
 			this.panelRight.SuspendLayout();
 			this.temTab.SuspendLayout();
 			this.leaguePage.SuspendLayout();
+			((System.ComponentModel.ISupportInitialize)(this.numericBaseConceded)).BeginInit();
+			((System.ComponentModel.ISupportInitialize)(this.numericBaseDestroyed)).BeginInit();
 			((System.ComponentModel.ISupportInitialize)(this.numericProportional)).BeginInit();
-			this.groupBox4.SuspendLayout();
+			this.groupBoxElimination.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)(this.sweepBonus)).BeginInit();
 			((System.ComponentModel.ISupportInitialize)(this.numericHighScore)).BeginInit();
 			this.scoresPage.SuspendLayout();
@@ -157,6 +164,7 @@ namespace Torn.UI
 			// 
 			// contextMenuStrip1
 			// 
+			this.contextMenuStrip1.ImageScalingSize = new System.Drawing.Size(24, 24);
 			this.contextMenuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.deleteTeamMenuItem,
             this.renameTeamMenuItem,
@@ -347,10 +355,15 @@ namespace Torn.UI
 			// 
 			// leaguePage
 			// 
+			this.leaguePage.Controls.Add(this.labelBaseConceded);
+			this.leaguePage.Controls.Add(this.numericBaseConceded);
+			this.leaguePage.Controls.Add(this.labelBaseDestroyed);
+			this.leaguePage.Controls.Add(this.label12);
+			this.leaguePage.Controls.Add(this.numericBaseDestroyed);
 			this.leaguePage.Controls.Add(this.numericProportional);
 			this.leaguePage.Controls.Add(this.labelProportional);
 			this.leaguePage.Controls.Add(this.panelVPs);
-			this.leaguePage.Controls.Add(this.groupBox4);
+			this.leaguePage.Controls.Add(this.groupBoxElimination);
 			this.leaguePage.Controls.Add(this.numericHighScore);
 			this.leaguePage.Controls.Add(this.labelHighScore);
 			this.leaguePage.Controls.Add(this.victoryPoints);
@@ -364,13 +377,101 @@ namespace Torn.UI
 			this.leaguePage.Text = "League";
 			this.leaguePage.UseVisualStyleBackColor = true;
 			// 
+			// labelBaseConceded
+			// 
+			this.labelBaseConceded.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.labelBaseConceded.AutoSize = true;
+			this.labelBaseConceded.Location = new System.Drawing.Point(180, 288);
+			this.labelBaseConceded.Name = "labelBaseConceded";
+			this.labelBaseConceded.Size = new System.Drawing.Size(55, 13);
+			this.labelBaseConceded.TabIndex = 12;
+			this.labelBaseConceded.Tag = "VP";
+			this.labelBaseConceded.Text = "conceded";
+			// 
+			// numericBaseConceded
+			// 
+			this.numericBaseConceded.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.numericBaseConceded.DecimalPlaces = 3;
+			this.numericBaseConceded.Location = new System.Drawing.Point(248, 286);
+			this.numericBaseConceded.Mask = "0.0##";
+			this.numericBaseConceded.Maximum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            0});
+			this.numericBaseConceded.Minimum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            -2147483648});
+			this.numericBaseConceded.Name = "numericBaseConceded";
+			this.numericBaseConceded.Size = new System.Drawing.Size(60, 20);
+			this.numericBaseConceded.TabIndex = 13;
+			this.numericBaseConceded.Tag = "VP";
+			this.numericBaseConceded.ValueChanged += new System.EventHandler(this.NumericBaseConcededValueChanged);
+			// 
+			// labelBaseDestroyed
+			// 
+			this.labelBaseDestroyed.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.labelBaseDestroyed.AutoSize = true;
+			this.labelBaseDestroyed.Location = new System.Drawing.Point(180, 262);
+			this.labelBaseDestroyed.Name = "labelBaseDestroyed";
+			this.labelBaseDestroyed.Size = new System.Drawing.Size(53, 13);
+			this.labelBaseDestroyed.TabIndex = 10;
+			this.labelBaseDestroyed.Tag = "VP";
+			this.labelBaseDestroyed.Text = "destroyed";
+			// 
+			// label12
+			// 
+			this.label12.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.label12.AutoSize = true;
+			this.label12.Location = new System.Drawing.Point(171, 244);
+			this.label12.Name = "label12";
+			this.label12.Size = new System.Drawing.Size(117, 13);
+			this.label12.TabIndex = 9;
+			this.label12.Tag = "VP";
+			this.label12.Text = "Victory points per base:";
+			// 
+			// numericBaseDestroyed
+			// 
+			this.numericBaseDestroyed.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.numericBaseDestroyed.DecimalPlaces = 3;
+			this.numericBaseDestroyed.Location = new System.Drawing.Point(248, 260);
+			this.numericBaseDestroyed.Mask = "0.0##";
+			this.numericBaseDestroyed.Maximum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            0});
+			this.numericBaseDestroyed.Minimum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            -2147483648});
+			this.numericBaseDestroyed.Name = "numericBaseDestroyed";
+			this.numericBaseDestroyed.Size = new System.Drawing.Size(60, 20);
+			this.numericBaseDestroyed.TabIndex = 11;
+			this.numericBaseDestroyed.Tag = "VP";
+			this.numericBaseDestroyed.ValueChanged += new System.EventHandler(this.NumericBaseDestroyedValueChanged);
+			// 
 			// numericProportional
 			// 
 			this.numericProportional.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.numericProportional.Location = new System.Drawing.Point(89, 286);
+			this.numericProportional.Maximum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            0});
+			this.numericProportional.Minimum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            -2147483648});
 			this.numericProportional.Name = "numericProportional";
 			this.numericProportional.Size = new System.Drawing.Size(60, 20);
-			this.numericProportional.TabIndex = 17;
+			this.numericProportional.TabIndex = 7;
+			this.numericProportional.Tag = "VP";
 			this.numericProportional.ValueChanged += new System.EventHandler(this.NumericProportionalValueChanged);
 			// 
 			// labelProportional
@@ -380,7 +481,8 @@ namespace Torn.UI
 			this.labelProportional.Location = new System.Drawing.Point(9, 288);
 			this.labelProportional.Name = "labelProportional";
 			this.labelProportional.Size = new System.Drawing.Size(63, 13);
-			this.labelProportional.TabIndex = 16;
+			this.labelProportional.TabIndex = 6;
+			this.labelProportional.Tag = "VP";
 			this.labelProportional.Text = "Proportional";
 			// 
 			// panelVPs
@@ -391,31 +493,31 @@ namespace Torn.UI
 			this.panelVPs.Location = new System.Drawing.Point(6, 70);
 			this.panelVPs.Name = "panelVPs";
 			this.panelVPs.Size = new System.Drawing.Size(162, 188);
-			this.panelVPs.TabIndex = 15;
+			this.panelVPs.TabIndex = 3;
 			// 
-			// groupBox4
+			// groupBoxElimination
 			// 
-			this.groupBox4.Controls.Add(this.zeroElimed);
-			this.groupBox4.Controls.Add(this.sweepBonus);
-			this.groupBox4.Controls.Add(this.halfVps);
-			this.groupBox4.Controls.Add(this.label10);
-			this.groupBox4.Controls.Add(this.label11);
-			this.groupBox4.Controls.Add(this.zeroVps);
-			this.groupBox4.Controls.Add(this.zeroedTieBreak);
-			this.groupBox4.Controls.Add(this.hitsTieBreak);
-			this.groupBox4.Location = new System.Drawing.Point(174, 8);
-			this.groupBox4.Name = "groupBox4";
-			this.groupBox4.Size = new System.Drawing.Size(149, 225);
-			this.groupBox4.TabIndex = 14;
-			this.groupBox4.TabStop = false;
-			this.groupBox4.Text = "Elimination";
+			this.groupBoxElimination.Controls.Add(this.zeroElimed);
+			this.groupBoxElimination.Controls.Add(this.sweepBonus);
+			this.groupBoxElimination.Controls.Add(this.halfVps);
+			this.groupBoxElimination.Controls.Add(this.label10);
+			this.groupBoxElimination.Controls.Add(this.label11);
+			this.groupBoxElimination.Controls.Add(this.zeroVps);
+			this.groupBoxElimination.Controls.Add(this.zeroedTieBreak);
+			this.groupBoxElimination.Controls.Add(this.hitsTieBreak);
+			this.groupBoxElimination.Location = new System.Drawing.Point(174, 8);
+			this.groupBoxElimination.Name = "groupBoxElimination";
+			this.groupBoxElimination.Size = new System.Drawing.Size(149, 225);
+			this.groupBoxElimination.TabIndex = 8;
+			this.groupBoxElimination.TabStop = false;
+			this.groupBoxElimination.Text = "Elimination";
 			// 
 			// zeroElimed
 			// 
 			this.zeroElimed.Location = new System.Drawing.Point(6, 19);
 			this.zeroElimed.Name = "zeroElimed";
 			this.zeroElimed.Size = new System.Drawing.Size(137, 34);
-			this.zeroElimed.TabIndex = 4;
+			this.zeroElimed.TabIndex = 0;
 			this.zeroElimed.Text = "Zero Score\nfor eliminated player";
 			this.zeroElimed.UseVisualStyleBackColor = true;
 			this.zeroElimed.CheckedChanged += new System.EventHandler(this.zeroElimed_CheckedChanged);
@@ -424,9 +526,20 @@ namespace Torn.UI
 			// 
 			this.sweepBonus.Enabled = false;
 			this.sweepBonus.Location = new System.Drawing.Point(74, 198);
+			this.sweepBonus.Maximum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            0});
+			this.sweepBonus.Minimum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            -2147483648});
 			this.sweepBonus.Name = "sweepBonus";
 			this.sweepBonus.Size = new System.Drawing.Size(60, 20);
-			this.sweepBonus.TabIndex = 12;
+			this.sweepBonus.TabIndex = 7;
+			this.sweepBonus.Tag = "VP";
 			this.sweepBonus.ValueChanged += new System.EventHandler(this.sweepBonus_ValueChanged);
 			// 
 			// halfVps
@@ -435,7 +548,8 @@ namespace Torn.UI
 			this.halfVps.Location = new System.Drawing.Point(6, 118);
 			this.halfVps.Name = "halfVps";
 			this.halfVps.Size = new System.Drawing.Size(137, 34);
-			this.halfVps.TabIndex = 7;
+			this.halfVps.TabIndex = 4;
+			this.halfVps.Tag = "VP";
 			this.halfVps.Text = "Half victory points\nfor eliminated team";
 			this.halfVps.UseVisualStyleBackColor = true;
 			this.halfVps.CheckedChanged += new System.EventHandler(this.halfElimed_CheckedChanged);
@@ -446,7 +560,8 @@ namespace Torn.UI
 			this.label10.Location = new System.Drawing.Point(6, 200);
 			this.label10.Name = "label10";
 			this.label10.Size = new System.Drawing.Size(62, 13);
-			this.label10.TabIndex = 11;
+			this.label10.TabIndex = 6;
+			this.label10.Tag = "VP";
 			this.label10.Text = "Sweep VPs";
 			// 
 			// label11
@@ -455,7 +570,8 @@ namespace Torn.UI
 			this.label11.Location = new System.Drawing.Point(3, 56);
 			this.label11.Name = "label11";
 			this.label11.Size = new System.Drawing.Size(68, 13);
-			this.label11.TabIndex = 3;
+			this.label11.TabIndex = 1;
+			this.label11.Tag = "VP";
 			this.label11.Text = "Tie-Break on";
 			// 
 			// zeroVps
@@ -464,7 +580,8 @@ namespace Torn.UI
 			this.zeroVps.Location = new System.Drawing.Point(6, 158);
 			this.zeroVps.Name = "zeroVps";
 			this.zeroVps.Size = new System.Drawing.Size(137, 34);
-			this.zeroVps.TabIndex = 8;
+			this.zeroVps.TabIndex = 5;
+			this.zeroVps.Tag = "VP";
 			this.zeroVps.Text = "Zero victory points\nfor eliminated team";
 			this.zeroVps.UseVisualStyleBackColor = true;
 			this.zeroVps.CheckedChanged += new System.EventHandler(this.zeroVps_CheckedChanged);
@@ -476,7 +593,8 @@ namespace Torn.UI
 			this.zeroedTieBreak.Location = new System.Drawing.Point(24, 95);
 			this.zeroedTieBreak.Name = "zeroedTieBreak";
 			this.zeroedTieBreak.Size = new System.Drawing.Size(110, 17);
-			this.zeroedTieBreak.TabIndex = 6;
+			this.zeroedTieBreak.TabIndex = 3;
+			this.zeroedTieBreak.Tag = "VP";
 			this.zeroedTieBreak.Text = "Non-zeroed score";
 			this.zeroedTieBreak.UseVisualStyleBackColor = true;
 			this.zeroedTieBreak.CheckedChanged += new System.EventHandler(this.zeroedTieBreak_CheckedChanged);
@@ -488,7 +606,8 @@ namespace Torn.UI
 			this.hitsTieBreak.Location = new System.Drawing.Point(24, 72);
 			this.hitsTieBreak.Name = "hitsTieBreak";
 			this.hitsTieBreak.Size = new System.Drawing.Size(44, 17);
-			this.hitsTieBreak.TabIndex = 5;
+			this.hitsTieBreak.TabIndex = 2;
+			this.hitsTieBreak.Tag = "VP";
 			this.hitsTieBreak.Text = "Hits";
 			this.hitsTieBreak.UseVisualStyleBackColor = true;
 			this.hitsTieBreak.CheckedChanged += new System.EventHandler(this.hitsTieBreak_CheckedChanged);
@@ -497,9 +616,20 @@ namespace Torn.UI
 			// 
 			this.numericHighScore.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.numericHighScore.Location = new System.Drawing.Point(89, 260);
+			this.numericHighScore.Maximum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            0});
+			this.numericHighScore.Minimum = new decimal(new int[] {
+            1000000,
+            0,
+            0,
+            -2147483648});
 			this.numericHighScore.Name = "numericHighScore";
 			this.numericHighScore.Size = new System.Drawing.Size(60, 20);
-			this.numericHighScore.TabIndex = 10;
+			this.numericHighScore.TabIndex = 5;
+			this.numericHighScore.Tag = "VP";
 			this.numericHighScore.ValueChanged += new System.EventHandler(this.NumericHighScore_ValueChanged);
 			// 
 			// labelHighScore
@@ -509,7 +639,8 @@ namespace Torn.UI
 			this.labelHighScore.Location = new System.Drawing.Point(9, 262);
 			this.labelHighScore.Name = "labelHighScore";
 			this.labelHighScore.Size = new System.Drawing.Size(74, 13);
-			this.labelHighScore.TabIndex = 9;
+			this.labelHighScore.TabIndex = 4;
+			this.labelHighScore.Tag = "VP";
 			this.labelHighScore.Text = "For high score";
 			// 
 			// victoryPoints
@@ -1110,7 +1241,7 @@ namespace Torn.UI
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.groupBox1);
 			this.Controls.Add(this.treeView1);
-			this.MinimumSize = new System.Drawing.Size(400, 400);
+			this.MinimumSize = new System.Drawing.Size(400, 550);
 			this.Name = "FormLeague";
 			this.Text = "League";
 			this.Shown += new System.EventHandler(this.FormLeagueShown);
@@ -1122,9 +1253,11 @@ namespace Torn.UI
 			this.temTab.ResumeLayout(false);
 			this.leaguePage.ResumeLayout(false);
 			this.leaguePage.PerformLayout();
+			((System.ComponentModel.ISupportInitialize)(this.numericBaseConceded)).EndInit();
+			((System.ComponentModel.ISupportInitialize)(this.numericBaseDestroyed)).EndInit();
 			((System.ComponentModel.ISupportInitialize)(this.numericProportional)).EndInit();
-			this.groupBox4.ResumeLayout(false);
-			this.groupBox4.PerformLayout();
+			this.groupBoxElimination.ResumeLayout(false);
+			this.groupBoxElimination.PerformLayout();
 			((System.ComponentModel.ISupportInitialize)(this.sweepBonus)).EndInit();
 			((System.ComponentModel.ISupportInitialize)(this.numericHighScore)).EndInit();
 			this.scoresPage.ResumeLayout(false);
@@ -1170,7 +1303,6 @@ namespace Torn.UI
         private System.Windows.Forms.TabControl temTab;
         private System.Windows.Forms.TabPage leaguePage;
         private System.Windows.Forms.CheckBox hitsTieBreak;
-        private System.Windows.Forms.NumericUpDown numericHighScore;
         private System.Windows.Forms.Label labelHighScore;
         private System.Windows.Forms.GroupBox groupBoxHandicapStyle;
         private System.Windows.Forms.RadioButton radioButtonMinus;
@@ -1219,16 +1351,22 @@ namespace Torn.UI
         private System.Windows.Forms.NumericUpDown redTermValue;
         private System.Windows.Forms.CheckBox zeroElimed;
         private System.Windows.Forms.CheckBox zeroVps;
-        private System.Windows.Forms.NumericUpDown sweepBonus;
         private System.Windows.Forms.Label label10;
         private System.Windows.Forms.Label label11;
         private System.Windows.Forms.CheckBox zeroedTieBreak;
         private System.Windows.Forms.CheckBox halfVps;
         private System.Windows.Forms.Button buttonPasteTeams;
 		private System.Windows.Forms.Button buttonSortTeams;
-		private System.Windows.Forms.GroupBox groupBox4;
+		private System.Windows.Forms.GroupBox groupBoxElimination;
 		private System.Windows.Forms.Panel panelVPs;
-		private System.Windows.Forms.NumericUpDown numericProportional;
 		private System.Windows.Forms.Label labelProportional;
+		private System.Windows.Forms.Label labelBaseConceded;
+		private System.Windows.Forms.Label labelBaseDestroyed;
+		private System.Windows.Forms.Label label12;
+		private Torn5.Controls.NumericUpDownMask numericBaseConceded;
+		private Torn5.Controls.NumericUpDownMask numericBaseDestroyed;
+		private Torn5.Controls.NumericUpDownMask numericHighScore;
+		private Torn5.Controls.NumericUpDownMask sweepBonus;
+		private Torn5.Controls.NumericUpDownMask numericProportional;
 	}
 }
