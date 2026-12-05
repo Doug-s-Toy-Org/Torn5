@@ -334,13 +334,11 @@ namespace Torn
 							string omid = playerRoot["omid"].ToString();
 							// If pack was not logged in use alias as identifier
 							if (omid == "-1")
-							{
 								omid = playerRoot["alias"].ToString();
 
-							}
 							serverPlayer.PlayerId = omid;
-							serverPlayer.ServerPlayerId = id;
 						}
+						serverPlayer.ServerPlayerId = id;
 
 						if (playerRoot["tid"] != null)
 						{
