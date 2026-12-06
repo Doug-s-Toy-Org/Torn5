@@ -504,14 +504,10 @@ namespace TornWeb
 
 			teamBox.Accept(teamBox2.Players());
 
-			Assert.Multiple(() =>
-			{
-				Assert.That(teamBox.Empty(), Is.False, "teamBox Accept players from teamBox2.");
-				Assert.That(teamBox2.Empty(), Is.True);
-				Assert.That(teamBox.Score, Is.EqualTo(6000));
-				Assert.That(teamBox2.Score, Is.EqualTo(0));
-			});
-
+			Assert.That(teamBox.Empty(), Is.False, "teamBox Accept players from teamBox2.");
+			Assert.That(teamBox2.Empty(), Is.True);
+			Assert.That(teamBox.Score, Is.EqualTo(6000));
+			Assert.That(teamBox2.Score, Is.EqualTo(0));
 		}
 
 		Form CreateUI()
@@ -531,18 +527,15 @@ namespace TornWeb
 			ZoomReport report = new ZoomReport("title");
 			var method = report.GetType().GetMethod("BreakText", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
 
-			Assert.Multiple(() =>
-			{
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two", 2 })), Is.EqualTo(new string[] { "one", "two" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two", 4 })), Is.EqualTo(new string[] { "one", "two" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three", 3 })), Is.EqualTo(new string[] { "one", "two", "three" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three", 2 })), Is.EqualTo(new string[] { "one two", "three" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three four", 2 })), Is.EqualTo(new string[] { "one two", "three four" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three verylongwordgoeshereandgoesonforquiteabit", 2 })), Is.EqualTo(new string[] { "one two three", "verylongwordgoeshereandgoesonforquiteabit" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "verylongwordgoeshereandgoesonforquiteabit two three four", 2 })), Is.EqualTo(new string[] { "verylongwordgoeshereandgoesonforquiteabit", "two three four" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "ZLTAC Teams 2026 Round Robin Colour Performance from 28/02/2026 to 3/03/2026", 3 })), Is.EqualTo(new string[] { "ZLTAC Teams 2026 Round", "Robin Colour Performance", "from 28/02/2026 to 3/03/2026" }));
-				Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "ZLTAC Teams 2026 Round Robin Colour Performance from 28/02/2026 to 3/03/2026", 4 })), Is.EqualTo(new string[] { "ZLTAC Teams 2026", "Round Robin Colour", "Performance from", "28/02/2026 to 3/03/2026" }));
-			});
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two", 2 })), Is.EqualTo(new string[] { "one", "two" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two", 4 })), Is.EqualTo(new string[] { "one", "two" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three", 3 })), Is.EqualTo(new string[] { "one", "two", "three" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three", 2 })), Is.EqualTo(new string[] { "one two", "three" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three four", 2 })), Is.EqualTo(new string[] { "one two", "three four" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "one two three verylongwordgoeshereandgoesonforquiteabit", 2 })), Is.EqualTo(new string[] { "one two three", "verylongwordgoeshereandgoesonforquiteabit" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "verylongwordgoeshereandgoesonforquiteabit two three four", 2 })), Is.EqualTo(new string[] { "verylongwordgoeshereandgoesonforquiteabit", "two three four" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "ZLTAC Teams 2026 Round Robin Colour Performance from 28/02/2026 to 3/03/2026", 3 })), Is.EqualTo(new string[] { "ZLTAC Teams 2026 Round", "Robin Colour Performance", "from 28/02/2026 to 3/03/2026" }));
+			Assert.That(BreakTextStrings(method.Invoke(report, new object[] { "ZLTAC Teams 2026 Round Robin Colour Performance from 28/02/2026 to 3/03/2026", 4 })), Is.EqualTo(new string[] { "ZLTAC Teams 2026", "Round Robin Colour", "Performance from", "28/02/2026 to 3/03/2026" }));
 		}
 
 		string[] BreakTextStrings(object o) => (((string[], float))o).Item1;
@@ -553,23 +546,20 @@ namespace TornWeb
 			var cell = new ZCell();
 			var method = cell.GetType().GetMethod("FormatNumber", BindingFlags.NonPublic | BindingFlags.Instance);
 
-			Assert.Multiple(() =>
-			{
-				Assert.That(method.Invoke(cell, new object[] { null, null, null }), Is.EqualTo(null));
-				Assert.That(method.Invoke(cell, new object[] { "test", null, null }), Is.EqualTo("test"));
-				Assert.That(method.Invoke(cell, new object[] { "1.0", 1.0, "N1" }), Is.EqualTo("1.0"));
-				Assert.That(method.Invoke(cell, new object[] { "1.0", 1.0, "n1" }), Is.EqualTo("1\u2008\u2002"));
-				Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "N1" }), Is.EqualTo("0.0"));
-				Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "n1" }), Is.EqualTo("0\u2008\u2002"));
-				Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "E1" }), Is.EqualTo("0\u00D710\u2070"));  // 0x10^0
-				Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "G1" }), Is.EqualTo("0.0\u2002\u2002\u2002"));
-				Assert.That(method.Invoke(cell, new object[] { null, 0.0000123, "G2" }), Is.EqualTo("1.2\u00D710\u207B\u2075"));  // 1.2x10^-5
-				Assert.That(method.Invoke(cell, new object[] { null, 0.000123, "G3" }), Is.EqualTo("0.000123"));
-				Assert.That(method.Invoke(cell, new object[] { null, 0.000123, "G2" }), Is.EqualTo("0.00012"));
-				Assert.That(method.Invoke(cell, new object[] { null, 0.000126, "G2" }), Is.EqualTo("0.00013"));
-				Assert.That(method.Invoke(cell, new object[] { null, -0.0000123, "G2" }), Is.EqualTo("-1.2\u00D710\u207B\u2075"));  // -1.2x10^-5
-				Assert.That(method.Invoke(cell, new object[] { null, -0.000123, "G2" }), Is.EqualTo("-0.00012"));
-			});
+			Assert.That(method.Invoke(cell, new object[] { null, null, null }), Is.EqualTo(null));
+			Assert.That(method.Invoke(cell, new object[] { "test", null, null }), Is.EqualTo("test"));
+			Assert.That(method.Invoke(cell, new object[] { "1.0", 1.0, "N1" }), Is.EqualTo("1.0"));
+			Assert.That(method.Invoke(cell, new object[] { "1.0", 1.0, "n1" }), Is.EqualTo("1\u2008\u2002"));
+			Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "N1" }), Is.EqualTo("0.0"));
+			Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "n1" }), Is.EqualTo("0\u2008\u2002"));
+			Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "E1" }), Is.EqualTo("0\u00D710\u2070"));  // 0x10^0
+			Assert.That(method.Invoke(cell, new object[] { "0.0", 0.0, "G1" }), Is.EqualTo("0.0\u2002\u2002\u2002"));
+			Assert.That(method.Invoke(cell, new object[] { null, 0.0000123, "G2" }), Is.EqualTo("1.2\u00D710\u207B\u2075"));  // 1.2x10^-5
+			Assert.That(method.Invoke(cell, new object[] { null, 0.000123, "G3" }), Is.EqualTo("0.000123"));
+			Assert.That(method.Invoke(cell, new object[] { null, 0.000123, "G2" }), Is.EqualTo("0.00012"));
+			Assert.That(method.Invoke(cell, new object[] { null, 0.000126, "G2" }), Is.EqualTo("0.00013"));
+			Assert.That(method.Invoke(cell, new object[] { null, -0.0000123, "G2" }), Is.EqualTo("-1.2\u00D710\u207B\u2075"));  // -1.2x10^-5
+			Assert.That(method.Invoke(cell, new object[] { null, -0.000123, "G2" }), Is.EqualTo("-0.00012"));
 		}
 	}
 
