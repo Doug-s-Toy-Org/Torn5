@@ -267,11 +267,10 @@ namespace Zoom
 		{
 		}
 
-		public ZCell(string text = "", Color color = default, ZCell barCell = null)
+		public ZCell(string text = "", Color color = default)
 		{
 			Text = text;
 			Color = color;
-			ChartCell = barCell;
 		}
 
 		public ZCell(double? number, ChartType chartType = ChartType.None, string numberFormat = "", Color color = default)
@@ -793,7 +792,7 @@ namespace Zoom
 				if (hasNumber)
 				{
 					double furthestFromZero = max > -min ? max : min;
-					string stringMax = string.IsNullOrEmpty(numberFormat) ? furthestFromZero.ToString() : furthestFromZero.ToString(numberFormat);
+					string stringMax = furthestFromZero.ToString(numberFormat, CultureInfo.CurrentCulture);
 					if (numberFormat.Length >= 2 && (numberFormat[0] == 'E' || numberFormat[0] == 'G'))
 						stringMax = new string('9', int.Parse(numberFormat.Substring(1))) + egFormat;
 					else if (double.IsInfinity(max) && !string.IsNullOrEmpty(numberFormat) && numberFormat.Length > 1 && numberFormat[0] == 'P' && stringMax.Length < 4)  // Deal with "infinity percent" case.
@@ -821,7 +820,7 @@ namespace Zoom
 					thisColumnWidth = Math.Max(thisColumnWidth, RowHeight);
 
 					if (hasGroupHeadings)
-						thisTitleHeight = TextWidth(column.Text) + (string.IsNullOrWhiteSpace(column.GroupHeading) ? 0 : RowHeight + 1);  // Text rotated 90 degrees.
+						thisTitleHeight = TextWidth(column.Text) * 1.03 + (string.IsNullOrWhiteSpace(column.GroupHeading) ? 0 : RowHeight + 1);  // Text rotated 90 degrees.
 					else
 						thisTitleHeight = (TextWidth(column.Text) + RowHeight) / Math.Sqrt(2);  // Text rotated 45 degrees.
 				}
@@ -1269,7 +1268,7 @@ namespace Zoom
 		void SvgRectText(StringBuilder s, int indent, double x, double y, double width, double height, Color fontColor, Color backColor, ZAlignment alignment, string text)
 		{
 			SvgRect(s, indent, x, y, width, height, backColor);
-			SvgText(s, indent, (int)x, (int)y, (int)width, (int)(height * 0.75), fontColor, alignment, text, null, null);
+			SvgText(s, indent, (int)x, (int)y, (int)width, (int)(height * 0.78), fontColor, alignment, text, null, null);
 		}
 
 		/// <summary>Optionally writes style="..." and class="...".</summary>
@@ -1402,7 +1401,7 @@ namespace Zoom
 		{
 			ZColumn column = Columns[col];
 			ZCell cell = row[col];
-			string cssClass = (cell.CssClass + (transparent && cell.Color == default ? " ld" : "")).Trim();
+			string cssClass = (cell.CssClass + (cell.Number == null ? "" : " n")).Trim();
 
 			var leftrightcenter = cell.Alignment & (ZAlignment.Left | ZAlignment.Right | ZAlignment.Center);
 			if (leftrightcenter == ZAlignment.None)
@@ -1447,7 +1446,7 @@ namespace Zoom
 				}
 			}
 
-			SvgText(s, indent, x, y, (int)width, (int)Math.Round(height * 0.76), cell.TextColor == Color.Empty ? Colors.TextColor : cell.TextColor, leftrightcenter,
+			SvgText(s, indent, x, y, (int)width, (int)(height * 0.78), cell.TextColor == Color.Empty ? Colors.TextColor : cell.TextColor, leftrightcenter,
 				cell.OutputText(OutputFormat.Svg), cssClass, cell.Hyper, column.FillWidth, false);
 		}
 
@@ -2004,7 +2003,12 @@ namespace Zoom
 			height += titleHeight - 44;
 			int zoomButtonY = (int)((lines.Length == 1 ? RowHeight : lineHeight) * 3 / 2 + 1);
 
-			s.AppendFormat("<svg viewBox=\"0 0 {0} {1}\" width=\"{0}\" align=\"center\" font-size=\"17\" class=\"ld\">\n", width, height);
+			s.AppendFormat("<svg viewBox=\"0 0 {0} {1}\" width=\"{0}\" align=\"center\" font-size=\"17\"", width, height);
+
+			if (_pure)
+				s.Append(" class=\"ah\">\n<style type=\"text/css\"> .ah { font-family: \"Atkinson Hyperlegible Next\", \"Atkinson Hyperlegible\", Verdana, sans-serif; } .n { font-family: Verdana, sans-serif; }</style>");
+			else
+				s.Append(">\n");
 
 			SvgRect(s, 1, 1, 1, width - 2, titleHeight, Colors.TitleBackColor);  // Paint title "row" background.
 
@@ -2147,8 +2151,8 @@ namespace Zoom
 					{
 						s.Append("\t<text alignment-baseline=\"middle\" ");
 
-						s.AppendFormat("text-anchor=\"end\" x=\"{0:F0}\" y=\"{1:F0}\" width=\"{2:F0}\" transform=\"rotate(90 {0:F0},{1:F0})\" font-size=\"{3:0.#}\"",
-										x + widths[col] / 2 - RowHeight / 4, bottom - RowHeight / 4, height, Math.Min((RowHeight * (_pure ? 0.681 : 0.75)), widths[col]));
+						s.AppendFormat("text-anchor=\"end\" x=\"{0:F0}\" y=\"{1:F0}\" width=\"{2:F0}\" transform=\"rotate(90 {0:F0},{1:F0})\"",
+										x + widths[col] / 2 - RowHeight / 4, bottom - RowHeight / 4, height);
 
 						if (column.Color == default)
 							AppendStrings(s, " fill=\"", ColorTranslator.ToHtml(Colors.TitleFontColor), "\"");
@@ -2174,8 +2178,8 @@ namespace Zoom
 						float previousOffset = text45Offset;
 						text45Offset = widths[col] / 2 - (nextRotated ? RowHeight / 2F : 0);
 
-						s.AppendFormat("text-anchor=\"end\" x=\"{0:F0}\" y=\"{1:F0}\" width=\"{2:F0}\" transform=\"rotate(45 {0:F0},{1:F0})\" font-size=\"{3:0.#}\"",
-									   x + Math.Min(previousOffset, text45Offset), bottom - 3, height * 1.41 - RowHeight * 3 / 4, RowHeight * 3 / 4);
+						s.AppendFormat("text-anchor=\"end\" x=\"{0:F0}\" y=\"{1:F0}\" width=\"{2:F0}\" transform=\"rotate(45 {0:F0},{1:F0})\"",
+									   x + Math.Min(previousOffset, text45Offset), bottom - 3, height * 1.41 - RowHeight * 3 / 4);
 
 						if (column.Color == default)
 							AppendStrings(s, " fill=\"", ColorTranslator.ToHtml(Colors.TitleFontColor), "\"");
@@ -2414,7 +2418,7 @@ namespace Zoom
 				{
 					double midline = top + height * 0.5;
 					double previousY = midline;
-					s.Append($"\t<text class=\"ld chart\" text-anchor=\"middle\" dominant-baseline=\"central\" x=\"{left}\" width=\"{width}\" y=\"{previousY}\" font-size=\"{height * 0.75}\">");
+					s.Append($"\t<text class=\"chart\" text-anchor=\"middle\" dominant-baseline=\"central\" x=\"{left}\" width=\"{width}\" y=\"{previousY}\">");
 					foreach (var point in points2)
 					{
 						s.Append("<tspan");
@@ -2522,32 +2526,15 @@ namespace Zoom
 			return (bool)hasGroupHeadings;
 		}
 
-		/*												WHHYYYY?????????
-		 *													An essay
-		 *
-		 *	In the very first draft of this code, I used an 11-point font to measure how much width text would 
-		 *	take up, in order to set column widths. And I (eventually) set RowHeight to 22, "enough to fit 
-		 *	default-sized text". That was trial and error: if I used 22 as row height, and text height was 
-		 *	three quarters of that, then the widths I has calculated using 11-point text were about correct.
-		 *
-		 *	Now I've changed TextWidth() to use the same height that I'm targeting for the final rendering of the 
-		 *	font, and I find that I have to scale widths down by about 0.648. Which is to say, about 11/17ths.
-		 *
-		 *	At the same time I removed other scalings from the code, and I had expected that all the scalings would 
-		 *	cancel out to nothing: that I was multiplying here, dividing there, and once I simplified all of that I 
-		 *	wouldn't need any scaling at all. But I do. And I don't know why.
-		 *
-		 *	Part of it is the difference between points and pixels: I'm specifying font-size="17" without any units, 
-		 *	which means the units are pixels, and 1 px = 0.75 pt, so 17 pixels is 12.75 point. Which is closer to 11 
-		 *	point. But still different.
-		*/
+		internal const int RowHeight = 22;
+		private const int TextHeight = 17;  // Three-quarters of RowHeight, rounded up. This leaves room for descenders (like in gjpqy), and room to "breathe" around the text.
+		
+		// This value should theoretically be 0.75, because 1 pixel = 0.75 point. But I'm using a slightly smaller value, 5/7 = 0.714...,
+		// so as to more fully fill the space. Javascript in ZoomReports.ToSvg() will then scale down any text that has overfilled its space.
+		private const float ScaleFromWindows96dpiPixelsToSvgUnits = 5 / 7f;
 
-		internal const int RowHeight = 22;  // See above essay.
-		internal const int TextHeight = 17;  // Three-quarters of RowHeight, rounded up. This leaves room for descenders (like in gjpqy), and room to "breathe" around the text.
-		internal const float ScaleFromWindows96dpiPixelsToSvgUnits = 0.648f;  // See above essay.
-
-		Graphics graphics = null;
-		Font font = null;
+		private Graphics graphics = null;
+		private Font font = null;
 		/// <summary>Width of text in pixels, independent of scaling of current monitor.</summary>
 		float TextWidth(string text, int height = TextHeight)
 		{
@@ -2556,8 +2543,7 @@ namespace Zoom
 				var bitmap = new Bitmap(TextHeight * 100, TextHeight);
 				bitmap.SetResolution(96, 96);
 				graphics = Graphics.FromImage(bitmap);
-
-				font = new Font("Microsoft Sans Serif", TextHeight);
+				font = new Font("Verdana", TextHeight);
 			}
 
 			float width = graphics.MeasureString(text, font, new SizeF(TextHeight * 100, TextHeight)).Width * ScaleFromWindows96dpiPixelsToSvgUnits;
@@ -2783,15 +2769,14 @@ namespace Zoom
 			sb.Append("</title>\n");
 
 			sb.Append("  <style type=\"text/css\">\n");
-			sb.Append("\tbody { background: #eef; color: black; }\n");
-			sb.Append("\t.ld { fill: black; }\n");  // Light/dark mode inside SVG: black text for light mode; white text for dark mode.
+			sb.Append("\tbody { background: #eef; color: black; fill: black; font-family: \"Atkinson Hyperlegible Next\", \"Atkinson Hyperlegible\", Verdana, sans-serif; }\n");
+			sb.Append("\t.n { font-family: Verdana, sans-serif; }\n");  // "n" is for "number": don't render numbers in Atkinson because its digit glyphs are not monospaced.
 			sb.Append("\t.bar { fill-opacity:0.375; fill: #ff5702; }\n");  // SVG bar of unspecified color: display as orange.
 			sb.Append("\ta:link { fill: navy; }\n");
 			sb.Append("\ta:visited { fill: purple; }\n");
 
 			sb.Append("\t@media (prefers-color-scheme: dark) {\n");
-			sb.Append("\t  body { background: #100; color: white; }\n");
-			sb.Append("\t  .ld { fill: white; }\n");
+			sb.Append("\t  body { background: #100; color: white; fill: white; }\n");
 			sb.Append("\t  .bar { fill-opacity:0.625; fill: #ff6600; }\n");
 			sb.Append("\t  a:link { color: #8cf; fill: #8cf; }\n");
 			sb.Append("\t  a:visited { color: #c8f; fill: #c8f; }\n");
@@ -2943,7 +2928,7 @@ function setwidths()
 
 window.onload = function()
 {
-	for (const text of document.querySelectorAll('text:not(.chart)'))
+	for (const text of document.querySelectorAll('text:not(.n, .chart)'))
 	{
 		const fit = text.getComputedTextLength() / (text.getAttribute('width') - 2);
 		if (fit > 1)
