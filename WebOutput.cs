@@ -962,7 +962,8 @@ xhrKey.send();
 						gameTitle = game.Title;
 					}
 
-					bool thisDetailed = game.ServerGame != null && game.ServerGame.Events.Any() && !game.ServerGame.InProgress;
+					bool thisDetailed = game.ServerGame != null && game.ServerGame.Events.Any() && !game.ServerGame.InProgress &&
+										(game.Teams.Count < 10 || game.ServerGame.Events.Any(e => e.Event_Type == 30 || e.Event_Type == 31));
 
 					reports.Add(new ZoomHtmlInclusion("<a name=\"game" + game.Time.ToString("HHmm", CultureInfo.InvariantCulture) + "\">" +
 						(thisDetailed ? "<div style =\"display: flex; flex-flow: row wrap; justify-content: space-around; \">\n" : "\n")));
