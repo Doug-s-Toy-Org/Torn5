@@ -7,7 +7,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Windows.Forms;
 using Torn5;
 using Zoom;
 
@@ -671,7 +670,7 @@ namespace Torn.Report
 
 				ZRow row = new ZRow
 				{
-					new ZCell(0, ChartType.None, "N0"), // Temporary blank rank.
+					new ZCell(null, ChartType.None, "N0"), // Temporary blank rank.
 					TeamCell(leagueTeam)
 				};
 
@@ -866,7 +865,7 @@ namespace Torn.Report
 
 				ZRow row = new ZRow
 				{
-					new ZCell(0, ChartType.None, "N0"),  // Temporary blank rank.
+					new ZCell(null, ChartType.None, "N0"),  // Temporary blank rank.
 					TeamCell(leagueTeam)
 				};
 
@@ -4041,6 +4040,7 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 
 		static void SortGridReport(League league, ZoomReport report, ReportTemplate rt, List<Game> games, int averageCol, int pointsCol, bool reversed, int hitsCol = 0, bool ignorePoints = false)
 		{
+			int startRank = 0;
 			switch (rt.ReportType)
 			{
 				case ReportType.GameGrid:
@@ -4132,11 +4132,17 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 
 				case ReportType.Pyramid:
 				case ReportType.PyramidCondensed:
+					var lastReportGameTime = games.Any() ? games.Last().Time : DateTime.MaxValue;
+					var laterGames = league.Games().Where(g => g.Time > lastReportGameTime).ToList();
+					var laterTeamIds = laterGames.SelectMany(g => g.Teams.Select(gt => gt.TeamId)).Distinct();
+					startRank = laterTeamIds.Count();
+
 					PyramidComparer pc = new PyramidComparer
 					{
 						Columns = report.Columns,
 						Reversed = reversed,
-						IsPoints = (league.IsPoints(games) && !ignorePoints) || rt.ReportType == ReportType.PyramidCondensed
+						IsPoints = (league.IsPoints(games) && !ignorePoints) || rt.ReportType == ReportType.PyramidCondensed,
+						LaterTeamIds = laterTeamIds
 					};
 					pc.Setup(report);
 					try
@@ -4154,7 +4160,7 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 					break;
 			}
 
-			for (int i = 0; i < report.Rows.Count; i++)
+			for (int i = startRank; i < report.Rows.Count; i++)
 				report.Rows[i][0].Number = i + 1;
 
 			report.Title = ReportTitle(rt.ReportType == ReportType.AscensionGrid ? "Ascension" :
@@ -4218,6 +4224,8 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 		/// <summary>Set this to true if the last column is rank -- larger ranks should be sorted lower.</summary>
 		public bool Reversed { get; set; }
 		public bool IsPoints { get; set; }
+
+		public IEnumerable<int?> LaterTeamIds;
 
 		List<string> groups;
 		int lastGameIndex;
@@ -4322,10 +4330,16 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 
 		public int Compare(ZRow x, ZRow y)
 		{
+			bool xInLaterGame = LaterTeamIds.Contains(((LeagueTeam)x[1].Tag).TeamId);
+			bool yInLaterGame = LaterTeamIds.Contains(((LeagueTeam)y[1].Tag).TeamId);
 			int xLast = (int)x[lastGroupIndex].Number;
 			int yLast = (int)y[lastGroupIndex].Number;
 
-			if (xLast == yLast)  // These teams' last games are in the same round.
+			if (!xInLaterGame && yInLaterGame)
+				return 1;
+			else if (xInLaterGame && !yInLaterGame)
+				return -1;
+			else if (xLast == yLast)  // These teams' last games are in the same round.
 			{
 				if (IsPoints && y[averagePointsIndex].Number != x[averagePointsIndex].Number)
 					return (Reversed ? -1 : 1) * Math.Sign((double)(y[averagePointsIndex].Number - x[averagePointsIndex].Number));  // Compare their last round average points.
@@ -4364,85 +4378,5 @@ Tiny numbers at the bottom of the bottom row show the minimum, bin size, and max
 					if (!string.IsNullOrEmpty(Columns[i].GroupHeading) && groups.IndexOf(Columns[i].GroupHeading) % 2 == 0 && row[i].Color == Color.Empty)
 						row[i].Color = Color.FromArgb(0x20, 0x80, 0x80, 0xFF);
 		}
-		#region Old code
-		/*
-			class PyramidComparerOld: IComparer<ZRow>
-			{
-				// This version of PyramidComparer attempts to figure out which games are in which round by itself, but I never got it working.
-				// The in-use version relies on the user labeling the rounds.
-				public HashSet<int> PyramidSet = new HashSet<int>();
-
-				public int Compare(ZRow x, ZRow y)
-				{
-					int lastx = LastGame(x);
-					int lasty = LastGame(y);
-					HashSet<int> xySet = new HashSet<int>();
-					for (int i = Math.Min(lastx, lasty); i < Math.Max(lastx, lasty); i++)
-						xySet.Add(i);
-
-					if (PyramidSet.IsSupersetOf(xySet))  // These teams' last games are in the same round.
-						return Math.Sign((double)(y[lasty].Number - x[lastx].Number));  // Compare their last scores.
-					else
-						return lasty - lastx;  // Whoever survived longest ranks highest.
-				}
-
-				// Mark alternate rounds in slightly different background colours.
-				public void DoColor(League league, ZoomReport report)
-				{
-					int step = league.IsPoints() ? 2 : 1;
-
-					foreach (ZRow row in report.Rows)
-					{
-						int last = LastGame(row);
-
-						while (PyramidSet.Contains(last) && last < row.Count - 1)
-							last++;  // Move last out to the end of this round (or repechage).
-
-						bool even = false;
-						int col = 2;
-
-						while (col <= last)
-						{
-							if (even && row[col].Color == Color.Empty)
-								row[col].Color = Color.FromArgb(0xF0, 0xF0, 0xFF);
-
-							if (!PyramidSet.Contains(col))
-							{
-								even = !even;
-								col += step;  // Move j out to the end of this round (or repechage).
-							}
-							else
-								col++;
-						}
-					}
-				}
-
-				// An element in PyramidSet is set if teams in this game do _not_ play in the next game; i.e. this game and the next are likely part of the same round.
-				public void Populate(League league, ZoomReport report)
-				{
-					int step = league.IsPoints() ? 2 : 1;
-
-					int col = 2;
-					if (report.Rows.Count > 1)
-						while (col < report.Rows[1].Count - step)
-						{
-							bool found = false;
-							foreach (ZRow row in report.Rows)
-								if (row[col].Number != null && row[col + step].Number != null)
-								{
-									found = true;
-									break;
-								}
-
-							if (!found)
-								for (int i = 0; i <= step; i++)
-									PyramidSet.Add(col + i);
-
-							col += step + 1;
-						}
-				}
-			}
-		*/
-		#endregion
 	}
 }
